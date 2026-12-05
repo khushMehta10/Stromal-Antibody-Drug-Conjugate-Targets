@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """
 Produce the figures with the ORIGINAL figure code (the step5 plotting scripts in
-original_plots/ and the ORIG_GFA gene-frequency scripts), fed with the new pipeline results.
+original_plots/ and the ORIG_GFA gene-frequency scripts), fed with the pipeline results.
 
 Per dataset
   * builds the input files the original step5 expects (legacy names/columns)
@@ -11,19 +11,19 @@ Per dataset
 
 Composite
   * builds composite/original_style/{all_folder,all_stage_folder,all_subtype_folder}
-    with one per-sample top-15 CSV per sample, exactly like the hand-made ORIG_GFA
-    folders, and runs the three ORIG_GFA gene_frequency_analysis scripts there.
+    with one per-sample top-15 CSV per sample, in the folder layout the ORIG_GFA
+    scripts expect, and runs the three ORIG_GFA gene_frequency_analysis scripts there.
 
 Edits made to the copies of the original scripts (the originals are not changed):
   * step5: the commented-out fig3 heatmap call (GSE161529, GSE180286) is re-enabled
   * GFA: units are labeled samples, not patients, and stage panels say "Per-Stage"
   * GFA: red gene labels mark known ADC targets (KNOWN_ADC_TARGETS below) instead of the
     scripts' hand-picked list of classic fibroblast markers
-  * GFA: the presence/absence heatmap no longer prints sample IDs under its columns (100+
-    overlapping labels were unreadable) and labels the axis "Tumor samples (n = N)"
+  * GFA: the presence/absence heatmap prints no sample IDs under its columns (100+
+    overlapping labels are unreadable) and labels the axis "Tumor samples (n = N)"
   * GFA (Figure 4): the primary-vs-metastatic scatter uses smaller gene labels placed so they
-    do not overlap, and the subtype exclusivity heatmap is wider so its column labels no
-    longer run together (see patch_fig4)
+    do not overlap, and the subtype exclusivity heatmap is wider so its column labels do
+    not run together (see patch_fig4)
 """
 import re
 import shutil
@@ -31,7 +31,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
@@ -51,18 +50,8 @@ STEP5 = {
 }
 
 
-# Red gene labels in the composite figures = known ADC targets: genes whose protein is
-# targeted by an antibody-drug conjugate that has entered clinical trials (checked
-# 2026-11-16; each entry below gives its source). Only the genes shown in the figures
-# were checked; ANTXR1, CD99 and others with preclinical-only ADCs are deliberately
-# not included. Add a gene here only with a source.
-KNOWN_ADC_TARGETS = {
-    'EGFR': 'depatuxizumab mafodotin, phase III (Lassman et al., 2023, doi:10.1093/neuonc/noac173)',
-    'FAP': 'OMTX705, phase 1 (NCT05547321)',
-    'GPC3': 'ZW251, phase 1 (NCT07164313)',
-    'LRRC15': 'ABBV-085 / samrotamab vedotin, phase 1 (Demetri et al., 2021, doi:10.1158/1078-0432.CCR-20-4513)',
-    'MCAM': 'AMT-253, anti-MUC18, phase 1/2 (NCT06209580; Shi et al., 2023, doi:10.1158/0008-5472.CAN-23-1356)',
-}
+# Red gene labels = known ADC targets (common/config.py gives the source for each).
+KNOWN_ADC_TARGETS = config.KNOWN_ADC_TARGETS
 
 
 def _copy_if(src, dst):
@@ -89,12 +78,12 @@ def build_legacy_inputs(name):
     stats = pd.read_csv(rdir / 'sample_statistics.csv')
     stats = stats[stats['analyzed']].copy()
 
-    # legacy column aliases
+    # column names the original step5 scripts expect
     per['cancer_subtype'] = per['subtype']
     stats['cancer_subtype'] = stats['subtype']
     stats['disease_status'] = stats['stage']
     if name == 'GSE176078':
-        # the old GSE176078 step3 stored the SUBTYPE in sample_type
+        # the original GSE176078 scripts read the SUBTYPE from sample_type
         per['sample_type'] = per['subtype']
         stats['sample_type'] = stats['subtype']
     else:
@@ -102,7 +91,7 @@ def build_legacy_inputs(name):
         stats['sample_type'] = stats['stage']
     stats['gsm_id'] = stats['sample_id']
 
-    # the old "per_patient" tables were really per-sample tables; keep that
+    # the original "per_patient" tables are per-sample tables; keep that
     per_pat = per.copy()
     per_pat['patient_id'] = per_pat['sample_id']
     stats_pat = stats.copy()
@@ -166,7 +155,7 @@ def run_dataset(name):
     src = PLOT_SCRIPTS / name / STEP5[name]
     script = work / STEP5[name]
     text = src.read_text()
-    # GSE161529 and GSE180286 had the fig3 heatmap call commented out
+    # GSE161529 and GSE180286 have the fig3 heatmap call commented out
     text = text.replace('    # create_patient_heatmap(data, output_dir)', '    create_patient_heatmap(data, output_dir)')
     text = text.replace('        print(matrix)\n', '')
     script.write_text(text)
@@ -203,7 +192,7 @@ def build_composite_folders():
     # Per-sample lists come from top15_per_sample.csv (step 6), which keeps only
     # genes with stromal_exclusivity > 0. The step-3 files in individual_samples/
     # pad a sample's list with zero-score genes when fewer than 15 genes score
-    # above 0, which made these figures disagree slightly with composite_scoring.py.
+    # above 0, which would make these figures disagree slightly with composite_scoring.py.
     cols = ['rank', 'gene', 'stromal_exclusivity', 'log2fc_vs_all', 'stromal_detection', 'tumor_penalty',
             'detection_specificity', 'tumor_mean', 'stromal_mean', 'sample_id', 'patient_id', 'stage',
             'stage_detail', 'subtype']
@@ -233,7 +222,7 @@ def build_composite_folders():
 def patch_gfa(text, folder=''):
     # (1) the units are samples, not patients (124 tumor samples from 109 patients)
     # (2) in the stage folder the two groups are stages, not subtypes
-    # (3) presence/absence heatmap: no sample IDs under the columns (100+ overlapping labels were
+    # (3) presence/absence heatmap: no sample IDs under the columns (100+ overlapping labels are
     #     unreadable); the axis says "Tumor samples (n = N)" instead
     old_ticks = ("    # X-axis labels: first 8 characters of the RENAMED IDs\n"
                  "    short_labels = [pid[:8] for pid in sorted_renamed_ids]\n"
@@ -259,8 +248,8 @@ def patch_gfa(text, folder=''):
     return patch_fig4(text, folder)
 
 
-# Label placement for the primary-vs-metastatic scatter (Figure 4, left). The original code
-# spread the 25 labels on a fixed circle around their points, so most of them overlapped.
+# Label placement for the primary-vs-metastatic scatter (Figure 4, left). The original script
+# spreads the 25 labels on a fixed circle around their points, so most of them overlap.
 FIG4_LABEL_HELPER = '''
 def _place_labels(ax, xs, ys, labels, fontsize, marker_size, soft_xy=None, soft_size=0):
     """Put each label beside its point without overlapping other labels or the labeled
@@ -383,7 +372,7 @@ def patch_fig4(text, folder):
     """Figure 4 edits, made to the copies of the ORIG_GFA scripts:
     left panel (stage folder, primary vs metastatic scatter): smaller gene labels placed so
     they do not overlap, smaller markers and a wider canvas; right panel (subtype folder,
-    exclusivity heatmap): a wider canvas so the ER+, HER2+ and TNBC labels no longer run together."""
+    exclusivity heatmap): a wider canvas so the ER+, HER2+ and TNBC labels do not run together."""
     def edit_function(text, name, swaps):
         start = text.index(f'def {name}(')
         end = text.index('\ndef ', start + 10)

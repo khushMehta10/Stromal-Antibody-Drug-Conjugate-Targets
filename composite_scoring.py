@@ -10,9 +10,8 @@ group (All / Primary / Metastatic / ER+ / HER2+ / TNBC):
     mean_rank       mean within-sample rank (1 = best)
     composite_score frequency_pct / mean_rank          <- the ranking score
 
-This reproduces the formula of ORIG_GFA/all_folder/gene_frequency_analysis.py but
-builds the groups automatically from each dataset's sample_statistics.csv
-instead of hand-copied folders.
+This is the formula of ORIG_GFA/all_folder/gene_frequency_analysis.py; the groups
+are built from each dataset's sample_statistics.csv.
 
 Group membership
   All         : tumor samples only (stage primary or metastatic); normal and
@@ -27,10 +26,8 @@ Outputs (composite/):
   sample_counts.csv                        samples per dataset x group (the n reported in the text)
   samples_used.csv                         every sample with dataset / stage / subtype / group flags
 
-    python composite_scoring.py                 # current results of all six datasets
-    python composite_scoring.py --legacy ORIG_GFA   # recompute from the original hand-made folders
+    python composite_scoring.py      # pools the results of all six datasets
 """
-import argparse
 import sys
 from pathlib import Path
 
@@ -130,34 +127,5 @@ def run_current():
     print(f"\nwritten to {OUT}/")
 
 
-def run_legacy(base):
-    """Recompute the original hand-made analysis (folders of per-sample CSVs)."""
-    base = Path(base)
-    folders = {'All': base / 'all_folder' / 'All',
-               'Primary': base / 'all_stage_folder' / 'Primary',
-               'Metastatic': base / 'all_stage_folder' / 'Metastatic',
-               'ER+': base / 'all_subtype_folder' / 'ER+',
-               'HER2+': base / 'all_subtype_folder' / 'HER2+',
-               'TNBC': base / 'all_subtype_folder' / 'TNBC'}
-    for gname, d in folders.items():
-        files = sorted(d.glob('*.csv'))
-        frames = []
-        for f in files:
-            df = pd.read_csv(f)
-            df['sample_id'] = f.stem
-            frames.append(df)
-        top = pd.concat(frames)
-        summ = summarize(top)
-        print(f"\n[legacy] {gname}: {len(files)} samples")
-        for r in summ.head(8).itertuples():
-            print(f"  {r.gene:10s} composite={r.composite_score:5.1f}  freq={r.frequency_pct:5.1f}%  mean_rank={r.mean_rank:4.1f}")
-
-
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--legacy', help='path to ORIG_GFA to recompute the original analysis')
-    a = ap.parse_args()
-    if a.legacy:
-        run_legacy(a.legacy)
-    else:
-        run_current()
+    run_current()

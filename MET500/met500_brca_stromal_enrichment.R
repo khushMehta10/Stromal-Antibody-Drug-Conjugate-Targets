@@ -1,4 +1,4 @@
-#!/usr/bin/env R
+#!/usr/bin/env Rscript
 # MET500-BRCA stromal component analysis: deconvolution and non-circular enrichment
 # ------------------------------------------------------------------------------
 # Design:
@@ -11,7 +11,10 @@
 #       they should not overlap, and any remaining overlap is reported.)
 #   3) Several enrichment plots are drawn in addition to the running-sum curve.
 #
-# Outputs:
+# Outputs (in ./MET500_stromal_analysis):
+#   - cell_type_proportions.csv
+#   - stromal_content_per_tumor.csv
+#   - high_stromal_tumors.csv
 #   - enrichment_ranked_genes.csv
 #   - target_enrichment_gsea.csv
 #   - figures/target_enrichment_curve.png
@@ -21,7 +24,7 @@
 #   - figures/top_targets_lollipop.png
 #   - figures/null_es_distribution.png
 
-packages <- c("dplyr", "ggplot2", "pheatmap", "reshape2")
+packages <- c("ggplot2", "ggrepel")
 
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE, quietly = TRUE)) {
@@ -44,7 +47,7 @@ dir.create(figures_dir, showWarnings = FALSE, recursive = TRUE)
 
 cat("\n========================================\n")
 cat("MET500-BRCA STROMAL CONTENT ANALYZER\n")
-cat("DECONVOLUTION + NON-CIRCULAR ENRICHMENT (v2)\n")
+cat("DECONVOLUTION + NON-CIRCULAR ENRICHMENT\n")
 cat("========================================\n\n")
 cat("Output directory:", normalizePath(output_dir), "\n")
 
@@ -98,9 +101,10 @@ remove_genes_from_reference <- function(reference, genes_to_remove) {
   list(reference = reference, removed = removed_counts)
 }
 
-#############################
+################################################################################
 # Load MET500 expression/metadata
-#############################
+################################################################################
+
 load_met500_expression <- function() {
   expr <- read.table("./MET500_geneExpression_M.mx.log2.zscore.txt",header=TRUE,row.names=1,sep="\t",check.names=FALSE)
   rownames(expr) <- sub("\\..*$","",rownames(expr))
@@ -108,15 +112,17 @@ load_met500_expression <- function() {
   expr
 }
 
-# Link: https://ucsc-public-main-xena-hub.s3.us-east-1.amazonaws.com/download/MET500%2FgeneExpression%2FM.meta.plus.txt
+# MET500_metadata.txt is M.meta.plus.txt from UCSC Xena:
+# https://ucsc-public-main-xena-hub.s3.us-east-1.amazonaws.com/download/MET500%2FgeneExpression%2FM.meta.plus.txt
 load_met500_metadata <- function() {
   meta <- read.table("./MET500_metadata.txt",header=TRUE,sep="\t",check.names=FALSE)
   meta
 }
 
-#############################
+################################################################################
 # Ensembl → HGNC mapping
-#############################
+################################################################################
+
 # Map Ensembl IDs to gene symbols using local mapping file
 # - Uses ./gene_mapping.txt
 # - Column 1: Ensembl ID
@@ -207,15 +213,17 @@ map_ensembl_to_symbol <- function(expr,
 # Load Target List
 ################################################################################
 
-load_target_list <- function(target_file = NULL) {
+load_target_list <- function(target_file) {
 
-  cat("\n=== Loading Target Gene List (TEST GENES) ===\n")
+  cat("\n=== Loading Target Gene List ===\n")
 
-  cat("Attempting to load from:", target_file, "\n")
-  cat("File exists:", file.exists(target_file), "\n")
+  if (target_file == "" || !file.exists(target_file)) {
+    stop("Target gene list not found: '", target_file, "'. Give the path to a gene list file.")
+  }
 
   if (grepl("\\.(csv|tsv)$", tolower(target_file))) {
-    targets_df <- read.csv(target_file, stringsAsFactors = FALSE, header = TRUE)
+    sep <- if (grepl("\\.tsv$", tolower(target_file))) "\t" else ","
+    targets_df <- read.csv(target_file, sep = sep, stringsAsFactors = FALSE, header = TRUE)
     targets <- as.character(targets_df[[1]])
   } else {
     targets <- readLines(target_file)
@@ -223,6 +231,9 @@ load_target_list <- function(target_file = NULL) {
 
   targets <- sanitize_gene_symbols(targets)
   targets <- targets[!targets %in% c("GENE", "GENE_NAME", "SYMBOL")]
+  if (length(targets) == 0) {
+    stop("No gene symbols were read from ", target_file, ".")
+  }
   print(targets)
   cat("Loaded", length(targets), "target genes\n")
   return(targets)
@@ -439,8 +450,10 @@ categorize_stromal_content <- function(cell_proportions) {
 }
 
 ################################################################################
-# Select High Stromal Tumors (kept for continuity)
+# Select High Stromal Tumors
 ################################################################################
+# Writes the most stromal tumors to high_stromal_tumors.csv for reference. The
+# enrichment analysis below ranks genes across all tumors, not only this subset.
 
 select_high_stromal_tumors <- function(stromal_content, top_n = 100, percentile = NULL) {
 
@@ -449,7 +462,8 @@ select_high_stromal_tumors <- function(stromal_content, top_n = 100, percentile 
   if (!is.null(percentile)) {
     threshold <- quantile(stromal_content$Stromal_Score, probs = percentile/100, na.rm = TRUE)
     high_stromal <- stromal_content[stromal_content$Stromal_Score >= threshold, ]
-    cat("Selected tumors with stromal score >=", percentile, "th percentile\n")
+    cat("Selected", nrow(high_stromal), "tumors with stromal score at or above the",
+        paste0(percentile, "th"), "percentile\n")
   } else {
     high_stromal <- head(stromal_content, top_n)
     cat("Selected top", nrow(high_stromal), "tumors with highest stromal content\n")
@@ -675,7 +689,10 @@ plot_ecdf <- function(ranked_stats, gene_set, title = "ECDF of target ranks") {
       x = "Gene rank (most stromal-aligned → least)",
       y = "Cumulative fraction of targets"
     ) +
-    theme_minimal() + xlim(-2500, 20000) + coord_fixed(ratio = 20000)
+    theme_minimal() +
+    # coord_fixed draws 1.0 on the y-axis as long as 20,000 ranks on the x-axis, and it
+    # zooms without removing data, so the dashed line keeps its end point
+    coord_fixed(ratio = 20000, xlim = c(-2500, 20000))
 }
 
 plot_rho_distribution <- function(ranked_stats, gene_set, title = "Effect-size distribution") {
@@ -739,7 +756,8 @@ plot_null_es <- function(perm_ES, ES_obs, title = "Null distribution of ES") {
 ################################################################################
 
 # Command line: Rscript met500_brca_stromal_enrichment.R <gene list> [<high-stromal selection>]
-# Without arguments the script asks for these instead.
+# <high-stromal selection> is a percentile above 50 or a tumor count of 50 or fewer
+# (default 75, the top 25% of tumors). Without arguments the script asks for both.
 cli_args <- commandArgs(trailingOnly = TRUE)
 answer <- function(i) {
   if (length(cli_args) == 0) return(readline())
@@ -758,8 +776,8 @@ main <- function() {
   expr_data <- expr[, colnames(expr) %in% samples]
 
   cat("\n", strrep("=", 70), "\n")
-  cat("Enter path to your target/marker gene list file\n")
-  cat("(or press Enter to use example targets): ")
+  cat("Enter the path to your target gene list file\n")
+  cat("(one gene symbol per line, or a .csv/.tsv file with symbols in the first column): ")
   target_file <- trimws(answer(1))
   target_file <- gsub('^["\']|["\']$', '', target_file)
 
@@ -774,15 +792,20 @@ main <- function() {
   print(removed$removed)
   cat("\n")
 
-  cell_proportions <- estimate_cell_proportions(expr_data, reference) # , sample_info
+  cell_proportions <- estimate_cell_proportions(expr_data, reference)
   stromal_content <- categorize_stromal_content(cell_proportions)
 
   cat("\n", strrep("=", 70), "\n")
-  cat("How many high stromal tumors to select?\n")
-  cat("Enter number (e.g., 100) or percentile (e.g., 75 for top 25%): ")
+  cat("Which high stromal tumors should be listed in high_stromal_tumors.csv?\n")
+  cat("Enter a percentile above 50 (e.g., 75 keeps the top 25% of tumors)\n")
+  cat("or a tumor count of 50 or fewer (e.g., 30 keeps the top 30 tumors).\n")
+  cat("Press Enter for the default, 75: ")
   selection <- answer(2)
   selection_num <- suppressWarnings(as.numeric(selection))
-  if (is.na(selection_num)) selection_num <- 100
+  if (is.na(selection_num)) selection_num <- 75
+  if (selection_num < 1 || selection_num > 100) {
+    stop("High-stromal selection must be a percentile above 50 (up to 100) or a tumor count from 1 to 50.")
+  }
 
   if (selection_num > 50) {
     high_stromal <- select_high_stromal_tumors(stromal_content, percentile = selection_num)
@@ -805,6 +828,7 @@ main <- function() {
   # Targets are not filtered against the reference markers again here: they were
   # already removed from the reference marker lists, so the two should not overlap.
   targets_available <- intersect(targets, rownames(expr_data))
+  targets_missing <- setdiff(targets, rownames(expr_data))
 
   # Report if any overlap still exists (should be rare unless case/alias issues)
   overlap_now <- intersect(targets_available, reference_genes_used)
@@ -818,6 +842,9 @@ main <- function() {
 
   cat("\nTargets provided:", length(targets), "\n")
   cat("Targets found in expression matrix:", length(targets_available), "\n")
+  if (length(targets_missing) > 0) {
+    cat("Targets not found in expression matrix:", paste(targets_missing, collapse = ", "), "\n")
+  }
   cat("Reference marker genes excluded from enrichment background:", length(reference_genes_used), "\n")
   cat("Ranked genes (novel background):", length(ranked), "\n\n")
 

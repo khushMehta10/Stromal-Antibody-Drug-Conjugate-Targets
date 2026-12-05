@@ -2,8 +2,8 @@
 Load a dataset's h5ad and standardize it for the engine.
 
 Guarantees after load_dataset():
-  * adata.X is log1p(CP10k)-normalized (three of the six h5ads stored raw UMI
-    counts in X; the old per-dataset scripts scored those on raw counts).
+  * adata.X is log1p(CP10k)-normalized (three of the six h5ads store raw UMI
+    counts in X; those are normalized here).
   * adata.obs has: sample_id, patient_id, stage, stage_detail, subtype,
     is_stromal, is_tumor
 """
@@ -13,7 +13,6 @@ import pandas as pd
 import scanpy as sc
 from scipy import sparse
 
-from . import config
 
 
 def _looks_like_raw_counts(X, n_check=200_000):
@@ -114,7 +113,7 @@ def load_dataset(cfg, log=print):
 
 
 def write_celltype_mapping(cfg, adata):
-    """Record the definitions actually used (replaces the old step-1 output)."""
+    """Record the cell-type definitions and cell counts used for this dataset."""
     obs = adata.obs
     mapping = {
         'dataset': cfg['name'],

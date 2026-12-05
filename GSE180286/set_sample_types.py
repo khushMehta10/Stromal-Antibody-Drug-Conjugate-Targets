@@ -12,7 +12,6 @@ Dataset: GSE180286
 """
 
 import h5py
-import numpy as np
 from pathlib import Path
 
 # Primary breast cancer GSM IDs (should be 'primary')

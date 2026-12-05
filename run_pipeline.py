@@ -7,8 +7,8 @@ Run the shared stromal-target pipeline for one or more datasets.
     python run_pipeline.py all                       # every dataset
     python run_pipeline.py all --no-archive          # keep existing results in place
 
-Each run writes results/<dataset>/pipeline_run.log and archives any previous
-results into results/_archive_<date>/ first (unless --no-archive).
+Each run writes <dataset>/results/pipeline_run.log and first archives any previous
+results into <dataset>/results/_archive_<date>/ (unless --no-archive).
 Steps 2 and 3 need the h5ad in memory; 4-6 work from the CSVs.
 """
 import argparse

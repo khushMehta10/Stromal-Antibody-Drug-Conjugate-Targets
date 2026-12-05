@@ -10,9 +10,8 @@ Definitions used throughout
 ---------------------------
 stromal  : fibroblast / CAF lineage ONLY (pericytes included where the source
            annotation lumps them with fibroblasts).  Endothelial cells are NOT
-           stromal in any dataset (previously GSE167036 and GSE306201 included
-           them, which pushed endothelial genes such as CDH5/CLDN5/PLVAP into
-           the "metastatic" target list).
+           stromal in any dataset; counting them as stromal would push
+           endothelial genes such as CDH5/CLDN5/PLVAP into the target lists.
 tumor   : malignant / cancer epithelial cells (all epithelial clusters in
            datasets without a malignant-vs-normal epithelial call).
 stage    : primary | metastatic | normal | preneoplastic
@@ -36,12 +35,26 @@ TOP_N_PER_SAMPLE = 15
 MIN_STROMAL_CELLS_PER_SUBTYPE = 50
 MIN_SAMPLES_PER_SUBTYPE = 2
 
-# Known surface-expressed CAF markers used only for sanity checks.
-# (COL1A1 / POSTN are secreted ECM proteins and are excluded from the surface
-#  universe by design, so they must NOT be in this list.)
+# Established surface CAF markers, used only for sanity checks (step 2 logs how many
+# of them rank in the top 20). MXRA8 is not listed: it is a candidate found by this
+# analysis, not an established marker. COL1A1 / POSTN are secreted ECM proteins and are
+# excluded from the surface universe by design, so they must NOT be in this list.
 KNOWN_STROMAL_SURFACE_MARKERS = ['FAP', 'PDPN', 'THY1', 'PDGFRA', 'PDGFRB',
-                                 'LRRC15', 'CDH11', 'ITGA11', 'MXRA8', 'ANTXR1']
+                                 'LRRC15', 'CDH11', 'ITGA11', 'ANTXR1']
 EPITHELIAL_MARKERS = ['EPCAM', 'KRT19', 'KRT18', 'CDH1', 'MUC1', 'NECTIN4', 'ERBB2']
+
+# Red gene labels in the figures = known ADC targets: genes whose protein is targeted by
+# an antibody-drug conjugate that has entered clinical trials (checked 2026-11-16; each
+# entry gives its source). Only the genes shown in the figures were checked; ANTXR1, CD99
+# and others with preclinical-only ADCs are deliberately not included. Add a gene here
+# only with a source.
+KNOWN_ADC_TARGETS = {
+    'EGFR': 'depatuxizumab mafodotin, phase III (Lassman et al., 2023, doi:10.1093/neuonc/noac173)',
+    'FAP': 'OMTX705, phase 1 (NCT05547321)',
+    'GPC3': 'ZW251, phase 1 (NCT07164313)',
+    'LRRC15': 'ABBV-085 / samrotamab vedotin, phase 1 (Demetri et al., 2021, doi:10.1158/1078-0432.CCR-20-4513)',
+    'MCAM': 'AMT-253, anti-MUC18, phase 1/2 (NCT06209580; Shi et al., 2023, doi:10.1158/0008-5472.CAN-23-1356)',
+}
 
 
 def _gse180286_subtype(obs):
@@ -130,19 +143,18 @@ DATASETS = {
         h5ad='GSE305078/data/GSE305078_dataset.h5ad',
         results='GSE305078/results',
         celltype_col='leiden',
-        # From results/celltype_scores.csv (marker-based): clusters with
-        # >=50 % stromal-marker share and stromal score >= 0.5.
-        # Cluster 18 (87.6 % stromal) was previously dropped only because it
-        # fell 125 cells short of a 1 %-of-dataset size threshold.
+        # Leiden clusters assigned from per-cluster marker-gene scores (computed once
+        # during setup; the scores are not part of this repository). Stromal: >=50 %
+        # stromal-marker share and stromal score >= 0.5, with no minimum cluster size
+        # (cluster 18 is small but 87.6 % stromal).
         stromal_labels=['6', '15', '18', '25'],
-        # All epithelial clusters (>=50 % epithelial-marker share); the old
-        # pipeline used only cluster 8, the LEAST epithelial of these.
+        # All epithelial clusters (>=50 % epithelial-marker share).
         tumor_labels=['2', '5', '8', '9', '11', '12', '14', '17', '19', '20'],
         sample_col='sample_id',
         patient_col='patient_id',
         # GEO: "early-stage TNBC" vs "advanced TNBC" pre-treatment tumor biopsies.
-        # 'advanced' is mapped to the metastatic arm for continuity with the
-        # previous analysis; see stage_detail in sample_statistics.csv.
+        # 'advanced' is analyzed in the metastatic arm; stage_detail in
+        # sample_statistics.csv keeps the exact label.
         stage_map=('sample_type', {'early_stage': 'primary', 'advanced': 'metastatic'}),
         stage_detail_map=('sample_type', {'early_stage': 'early-stage TNBC',
                                           'advanced': 'advanced TNBC (pre-treatment biopsy)'}),

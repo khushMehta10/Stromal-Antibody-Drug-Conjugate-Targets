@@ -12,7 +12,7 @@ ADCs deliver a cytotoxic drug to cells that carry their target protein. The ADCs
    `log2FC × stromal detection × tumor penalty × detection specificity`,
    which is high for genes expressed in fibroblasts and drops when cancer cells express them.
 4. **Composite score.** Each sample's 15 highest-scoring genes are pooled across samples. A gene's composite score is the percentage of samples whose top 15 contains it, divided by its mean rank in those lists.
-5. **Bulk validation.** The top 25 genes are tested in TCGA-BRCA, METABRIC and MET500. Each tumor's stromal content is estimated from marker genes, all genes are ranked by how closely they track it, and a permutation test asks whether the candidates sit near the top.
+5. **Bulk validation.** The top 25 genes are tested in TCGA-BRCA, METABRIC and MET500 (23 in TCGA-BRCA, whose gene names list CLMP and ADGRA2 under older symbols). Each tumor's stromal content is estimated from marker genes, all genes are ranked by how closely they track it, and a permutation test asks whether the candidates sit near the top.
 
 [README_PIPELINE.md](README_PIPELINE.md) gives the exact definitions, thresholds and outputs.
 
@@ -39,14 +39,14 @@ In figures 1–4, gene names in red are known ADC targets (EGFR, FAP, GPC3, LRRC
   <img src="figures/3b_stage_top10.png" width="49%" alt="Top 10 genes in primary and metastatic samples">
 </p>
 
-**4. Stromal exclusivity in primary tumors versus metastases (left; the dashed line marks equal scores) and across subtypes (right).**
+**4. Stromal exclusivity in primary tumors versus metastases (left; the dashed line marks equal scores) and across subtypes (right; the 15 genes with the highest mean exclusivity, plus FERMT2).**
 
 <p>
   <img src="figures/4a_primary_vs_metastatic_exclusivity.png" width="49%" alt="Stromal exclusivity, primary versus metastatic">
   <img src="figures/4b_subtype_exclusivity_heatmap.png" width="49%" alt="Stromal exclusivity across subtypes">
 </p>
 
-**5. Bulk validation.** Cumulative fraction of candidate genes by their rank among all genes, ordered from most to least correlated with stromal content (reference marker genes are left out of the ranking): TCGA-BRCA and METABRIC with the primary-tumor top 25 (left; labels show the METABRIC genes) and MET500 with the metastatic top 25 (right). The dashed line is the expectation for random genes.
+**5. Bulk validation.** Cumulative fraction of candidate genes by their rank among all genes, ordered from most to least correlated with stromal content (reference marker genes are left out of the ranking): TCGA-BRCA and METABRIC with the primary-tumor top 25 (left; the 23 genes found in both cohorts, labeled at their METABRIC ranks) and MET500 with the metastatic top 25 (right). The dashed line is the expectation for random genes.
 
 <p>
   <img src="figures/5a_ecdf_TCGA_METABRIC.png" width="49%" alt="Candidate gene ranks in TCGA-BRCA and METABRIC">
@@ -118,7 +118,7 @@ On its first run the engine downloads the Gene Ontology human annotation file (`
 (cd PRIMARY && Rscript ecdf_overlay_metabric_tcga.R ../composite/Primary/top25_composite.txt)
 ```
 
-Run without arguments (for example from RStudio), each script asks for the gene list instead. The last command overlays the TCGA-BRCA and METABRIC results (figure 5, left). The `*_deconv.R` scripts are earlier versions of the same analysis.
+Run without arguments (for example from RStudio), each script asks for the gene list instead. The last command overlays the TCGA-BRCA and METABRIC results (figure 5, left).
 
 ## More detail
 

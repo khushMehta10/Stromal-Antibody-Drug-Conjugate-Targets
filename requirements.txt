@@ -12,9 +12,10 @@ requests==2.32.3
 leidenalg==0.11.0
 igraph==1.0.0
 
-# Only some dataset preprocessing scripts use these
+# Only the dataset preprocessing scripts use these
+# (scikit-misc for Scanpy's seurat_v3 gene selection, harmonypy for GSE180286)
+scikit-misc
 harmonypy
-psutil
 
 # Only one optional Venn plot in the ORIG_GFA scripts uses this
 matplotlib-venn

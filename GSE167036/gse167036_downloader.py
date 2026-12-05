@@ -12,11 +12,9 @@ Files needed:
 """
 
 import subprocess
-import sys
 from pathlib import Path
 import scanpy as sc
 import pandas as pd
-import numpy as np
 import gzip
 from scipy.io import mmread
 from scipy.sparse import csr_matrix
@@ -414,16 +412,11 @@ def prepare_for_pipeline(adata):
             elif any(x in val_str for x in ['primary', 'pt', 'tumor']):
                 return 1  # primary
             else:
-                return 1  # default
+                raise ValueError(f"cannot tell primary from metastatic: {val!r}")
         
         adata.obs['Disease'] = adata.obs[disease_col].apply(classify_disease)
     else:
-        print("\nNo disease column found - creating based on patient")
-        # Alternate patients between primary and metastatic
-        patient_to_disease = {}
-        for i, patient in enumerate(sorted(adata.obs['patient_id'].unique())):
-            patient_to_disease[patient] = i % 2
-        adata.obs['Disease'] = adata.obs['patient_id'].map(patient_to_disease)
+        raise SystemExit("No disease/tissue column found; cannot assign primary vs metastatic")
     
     print(f"\nDisease distribution:")
     print(f"  Primary (1):    {(adata.obs['Disease']==1).sum():,} cells")
@@ -506,16 +499,7 @@ def main():
     print(f"""
 Dataset ready: {output_file}
 
-Next steps:
-  1. Run complete pipeline:
-     python run_complete_pipeline.py
-  
-  OR run individual steps:
-     python step1_identify_celltypes.py
-     python step2_global_analysis.py
-     python step3_per_patient_analysis.py
-     python step4_primary_vs_metastatic.py
-     python step5_create_visualizations.py
+Next step: python run_GSE167036.py   (the shared pipeline; see README_PIPELINE.md)
 
 Ready for stromal ADC target discovery!
 """)

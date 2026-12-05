@@ -1,7 +1,7 @@
 """
 Cell-surface gene universe from GO cellular-component annotations (GOA human).
 
-Set algebra (unchanged from the original scripts except for the rescue rule):
+Set algebra:
   A = membrane-anchored   : GO:0005886 (plasma membrane) or GO:0005887 (integral component of PM)
   B = accessible surface  : GO:0009897 (external side of PM) or GO:0009986 (cell surface)
   E = secreted / ECM      : GO:0005576, GO:0005615, GO:0031012
@@ -9,11 +9,11 @@ Set algebra (unchanged from the original scripts except for the rescue rule):
   rescue  = whitelisted surface families (CDH*, ITGA*, ITGB*, CD##, PDGFRA/B, FAP, THY1, PDPN ...)
   surface = core | (rescue & A)
 
-Rescue rule change: the original code used `rescue & (A - E)`, i.e. the
-exclusion list was applied BEFORE the whitelist, so FAP, THY1, CDH11, LRRC15, CD34
-etc. (membrane proteins that also carry an "extracellular region" annotation
-because they shed/soluble forms exist) were silently dropped in every dataset.
-The whitelist now only requires membrane anchoring (A).
+Why the rescue requires only A: FAP, THY1, CDH11, LRRC15, CD34 etc. are membrane
+proteins that also carry an "extracellular region" annotation because shed or
+soluble forms exist.  Applying the exclusion E before the whitelist
+(`rescue & (A - E)`) would drop all of them, so the whitelist only requires
+membrane anchoring (A).
 
 Cache: one GAF copy + one parsed-term cache shared by all datasets under
 common/cache/.  The per-dataset surface set is keyed on a hash of the dataset's
@@ -63,7 +63,7 @@ def _ensure_gaf(log):
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     if GAF_FILE.exists():
         return
-    # reuse a copy already downloaded by the old per-dataset scripts
+    # reuse a copy already downloaded into a dataset's results folder
     for cand in sorted(config.PROJECT_ROOT.glob('GSE*/results/goa_human.gaf.gz')):
         log(f"  copying existing GAF from {cand}")
         shutil.copy(cand, GAF_FILE)

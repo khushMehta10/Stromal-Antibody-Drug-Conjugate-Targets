@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import config, scoring, surface, loading
+from . import config, scoring, surface
 
 TUMOR_STAGES = ('primary', 'metastatic')
 
@@ -86,7 +86,7 @@ def step2_global(cfg, adata, log=print, force_surface=False):
             f"log2fc={r['log2fc_vs_all']:5.2f} det={r['stromal_detection']:.0%} pen={r['tumor_penalty']:.1f}")
     val = validate_global(glob, log)
 
-    # ---- per-subtype (tumor samples only; Normal/preneoplastic kept as their own groups)
+    # ---- per-subtype groups (tumor subtypes; Normal and preneoplastic samples form their own groups)
     sub_results = {}
     obs = adata.obs
     for st in sorted(obs['subtype'].unique()):

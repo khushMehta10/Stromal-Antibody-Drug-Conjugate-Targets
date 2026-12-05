@@ -27,11 +27,11 @@ def load_all_results():
     
     data = {}
     
-    # Load files (using correct filenames from step3)
+    # Load the step3 output files
     files = {
         'global': 'global_stromal_targets.csv',
-        'per_patient': 'per_sample_stromal_targets.csv',  # Fixed: step3 saves as per_sample
-        'patient_stats': 'sample_statistics.csv',  # Fixed: step3 saves as sample_statistics
+        'per_patient': 'per_sample_stromal_targets.csv',
+        'patient_stats': 'sample_statistics.csv',
         'universal': 'universal_stromal_targets.csv',
         'primary': 'primary_stromal_targets.csv',
         'metastatic': 'metastatic_stromal_targets.csv',

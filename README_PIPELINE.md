@@ -8,25 +8,29 @@ python run_pipeline.py all              # steps 2–6 for every dataset (~10 min
 python run_pipeline.py GSE161529        # one dataset
 python run_pipeline.py GSE305078 --steps 4,5,6
 python composite_scoring.py             # cross-dataset composite score
-python composite_scoring.py --legacy ORIG_GFA   # recompute the original hand-made analysis
 ```
 
-Each run archives the previous `results/` contents into `results/_archive_<date>/`
-and writes `results/pipeline_run.log`.
+Each run archives the previous contents of `<dataset>/results/` into
+`<dataset>/results/_archive_<date>/` and writes `<dataset>/results/pipeline_run.log`.
 
 ## What a run produces (identical names in every dataset)
 
+All files are written to `<dataset>/results/`.
+
 | file | content |
 |---|---|
-| `celltype_mapping.json` | stromal/tumor definition actually used, cell counts |
+| `celltype_mapping.json` | stromal/tumor definition used, cell counts |
 | `surface_genes.txt` | the GO-derived surface universe for this dataset |
 | `global_stromal_targets.csv` | all surface genes with ≥10 % stromal detection, ranked |
+| `global_stromal_targets_unfiltered.csv` | every surface gene scored, before the detection filter |
+| `step2_summary.json` | surface-universe counts and the step 2 sanity checks |
 | `<subtype>_stromal_targets.csv`, `subtype_comparison.csv` | per-subtype scoring (≥2 samples & ≥50 stromal cells) |
 | `per_sample_stromal_targets.csv`, `sample_statistics.csv` | per-sample scores of the top-200 global genes; every sample listed with `analyzed` flag |
+| `universal_stromal_targets.csv` | each gene's mean exclusivity across the analyzed samples |
 | `individual_samples/<sample>_top15_targets.csv` | per-sample top 15 |
-| `primary_stromal_targets.csv`, `metastatic_stromal_targets.csv`, `primary_vs_metastatic_comparison.csv` | stage aggregation (sample level) |
+| `primary_stromal_targets.csv`, `metastatic_stromal_targets.csv`, `primary_vs_metastatic_comparison.csv`, `primary_vs_metastatic_by_subtype.csv` | stage aggregation (sample level), for datasets with both stages |
 | `top15_per_sample.csv`, `top15_gene_frequencies.csv`, `top15_summary.txt` | inputs to the composite score |
-| `figures/fig1…fig5*.pdf`, `figures/table1_top_targets.csv` | figures |
+| `figures/fig1…fig5*.pdf`, `figures/table1_top_targets.csv` | figures (`make_original_figures.py` moves these to `figures_engine/` and puts the original-style figures in `figures/`) |
 
 `composite/` holds the pooled analysis: one folder per group (All, Primary,
 Metastatic, ERpos, HER2pos, TNBC) with `gene_frequency_summary.csv` and

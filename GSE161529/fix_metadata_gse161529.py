@@ -3,13 +3,13 @@
 Rewrite the sample metadata in GSE161529/data/dataset.h5ad from the GEO series
 matrix instead of parsing it out of file names.
 
-Bugs in the original file-name parser (download_preprocess_gse161529.py):
-  * `'ER' in subtype_code` was tested before `== 'HER2'`, and "HER2" contains
-    "ER", so all six HER2+ tumors were labeled ER+.
-  * for TN-B1-<patient> names the second token ("B1") was taken as the patient,
+Why: the file-name parser in download_preprocess_gse161529.py mislabels samples.
+  * It tests `'ER' in subtype_code` before `== 'HER2'`, and "HER2" contains
+    "ER", so all six HER2+ tumors come out ER+.
+  * For TN-B1-<patient> names it takes the second token ("B1") as the patient,
     merging four different BRCA1-mutant TNBC patients into one patient "B1".
-  * B1-<patient> (BRCA1 pre-neoplastic tissue) was labeled TNBC.
-  * normal tissue was labeled stage 'primary'.
+  * B1-<patient> (BRCA1 pre-neoplastic tissue) comes out TNBC.
+  * Normal tissue comes out as stage 'primary'.
 
 New obs columns (old ones are kept with an `orig_` prefix for traceability):
   patient_id      GEO "patient" field (e.g. 0064)
@@ -19,7 +19,7 @@ New obs columns (old ones are kept with an `orig_` prefix for traceability):
   cell_population GEO "cell population": Total | Epithelial | Involved lymph node
   stage           primary | metastatic | normal | preneoplastic
   stage_detail    e.g. "primary tumor (Total)", "involved lymph node", "normal (Epithelial-sorted)"
-  sample_type     == stage  (kept for backwards compatibility)
+  sample_type     == stage  (the original plotting scripts read this column)
 
 Only the obs group of the h5ad is rewritten (X is untouched).  The previous obs
 table is saved to data/obs_before_metadata_fix.csv.
@@ -27,9 +27,7 @@ table is saved to data/obs_before_metadata_fix.csv.
 import sys
 from pathlib import Path
 
-import anndata as ad
 import h5py
-import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent

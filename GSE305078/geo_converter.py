@@ -1,7 +1,7 @@
 """
 Convert GSE305078 data to h5ad format (sparse merge)
 ====================================================
-Uses optimized sparse concatenation without reindexing each matrix
+Reads each sample's sparse matrix and merges the samples in batches (outer join on genes)
 """
 
 import scanpy as sc
@@ -10,7 +10,6 @@ import numpy as np
 from pathlib import Path
 import gzip
 import scipy.io
-import scipy.sparse as sp
 import re
 from collections import defaultdict
 import gc

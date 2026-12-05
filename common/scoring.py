@@ -20,12 +20,13 @@ one sample) with stromal cells S ⊂ U, tumor cells T ⊂ U, non-stromal N = U \
                       = 0                                              otherwise
     stromal_exclusivity = log2fc * stromal_detection * tumor_penalty * detection_specificity
 
-Change vs. the original per-dataset scripts (2026-11):
-  * detection_specificity used a hard floor `all_detection > 0.01 else 0`, which
-    creates a cliff (score jumps from 0 to >20 at the 1 % boundary) and let the
-    ratio reach ~45x in samples with tiny stromal fractions.  It is now gated on
-    an absolute count (>=10 detected stromal cells) and capped at CAP = 10.
-  * computed vectorized (all genes at once) instead of one CSR column at a time.
+Why detection_specificity is gated on a count and capped: a floor on the
+detection fraction (e.g. `all_detection > 0.01 else 0`) creates a cliff where the
+score jumps from 0 to >20 at the threshold, and the uncapped ratio can reach ~45x
+in samples with tiny stromal fractions.  Requiring >=10 detected stromal cells and
+capping at CAP = 10 avoids both.
+
+All genes are scored at once (vectorized over the CSR matrix).
 """
 import numpy as np
 import pandas as pd

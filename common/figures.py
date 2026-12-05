@@ -81,10 +81,11 @@ def fig3_sample_heatmap(rdir, fdir, glob, per_sample, stats):
                 cbar_kws={'label': 'Stromal exclusivity'}, linewidths=0.2, linecolor='white')
     ax1.set_xlabel('Sample')
     ax1.set_ylabel('Gene')
-    ax1.set_xticklabels([f"{c} ({stats.loc[c, 'stage'][:1].upper()})" for c in mat.columns],
+    stage_abbr = {'primary': 'P', 'metastatic': 'M', 'normal': 'N', 'preneoplastic': 'Pre'}
+    ax1.set_xticklabels([f"{c} ({stage_abbr.get(stats.loc[c, 'stage'], '?')})" for c in mat.columns],
                         rotation=90, fontsize=6)
-    fig.suptitle('Per-sample exclusivity of the top-25 global targets (P=primary, M=metastatic, N=normal)',
-                 fontsize=10)
+    fig.suptitle('Per-sample exclusivity of the top-25 global targets '
+                 '(P = primary, M = metastatic, N = normal, Pre = preneoplastic)', fontsize=10)
     fig.savefig(fdir / 'fig3_sample_heatmap.pdf', bbox_inches='tight')
     plt.close(fig)
 

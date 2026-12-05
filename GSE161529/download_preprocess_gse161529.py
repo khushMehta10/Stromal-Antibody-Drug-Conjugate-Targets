@@ -8,7 +8,6 @@ Runtime: ~1-2 hours total
 Memory: ~4-6 GB peak
 """
 
-import subprocess
 import sys
 from pathlib import Path
 import scanpy as sc
@@ -22,86 +21,14 @@ from scipy import sparse, io
 # PART 1: DOWNLOAD DATA
 # ============================================================================
 
-def download_gse161529():
-    """Download GSE161529 data from GEO using prefetch/fasterq-dump"""
-    
-    print("\n" + "="*80)
-    print("DOWNLOADING GSE161529 FROM GEO")
-    print("="*80)
-    
-    # Check if SRA toolkit is installed
-    try:
-        subprocess.run(['prefetch', '--version'], check=True, 
-                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        print("SRA Toolkit found")
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        print("\nSRA Toolkit not found.")
-        print("\nInstall instructions:")
-        print("  conda install -c bioconda sra-tools")
-        print("  or visit: https://github.com/ncbi/sra-tools/wiki/02.-Installing-SRA-Toolkit")
-        sys.exit(1)
-    
-    # Create download directory
-    download_dir = Path('./geo_raw_data')
-    download_dir.mkdir(exist_ok=True)
-    
-    print(f"\nDownload directory: {download_dir.absolute()}")
-    
-    # Get list of all SRR accessions for GSE161529
-    # This dataset has 45 samples
-    print("\nNOTE: This dataset is LARGE (~150GB compressed)")
-    print("Download will take 1-2 hours depending on connection speed")
-    
-    response = input("\nProceed with download? (yes/no): ")
-    if response.lower() not in ['yes', 'y']:
-        print("Download canceled")
-        sys.exit(0)
-    
-    # GSE161529 SRR accessions (first 10 samples as example)
-    # Full list: https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE161529
-    srr_accessions = [
-        'SRR13045891', 'SRR13045892', 'SRR13045893', 'SRR13045894', 'SRR13045895',
-        'SRR13045896', 'SRR13045897', 'SRR13045898', 'SRR13045899', 'SRR13045900',
-        # Add all 45 accessions here - truncated for brevity
-        # See: https://trace.ncbi.nlm.nih.gov/Traces/study/?acc=PRJNA682935
-    ]
-    
-    print(f"\nWill download {len(srr_accessions)} samples")
-    print("(Note: Full dataset has 45 samples - add remaining accessions to script)")
-    
-    for i, srr in enumerate(srr_accessions, 1):
-        print(f"\n[{i}/{len(srr_accessions)}] Downloading {srr}...")
-        
-        # Prefetch
-        cmd = ['prefetch', srr, '-O', str(download_dir)]
-        try:
-            subprocess.run(cmd, check=True)
-            print(f"  Prefetched")
-        except subprocess.CalledProcessError as e:
-            print(f"  Failed: {e}")
-            continue
-        
-        # Convert to FASTQ
-        cmd = ['fasterq-dump', srr, '-O', str(download_dir), '--split-files']
-        try:
-            subprocess.run(cmd, check=True)
-            print(f"  Converted to FASTQ")
-        except subprocess.CalledProcessError as e:
-            print(f"  Failed: {e}")
-    
-    print("\nDownload complete")
-    return download_dir
-
-
 def download_geo_series_matrix():
-    """Alternative: Download pre-processed matrix files from GEO"""
+    """Ask for the processed matrix files from GEO (downloaded by hand)."""
     
     print("\n" + "="*80)
-    print("DOWNLOADING GEO SERIES MATRIX (RECOMMENDED)")
+    print("DOWNLOAD THE PROCESSED GEO FILES")
     print("="*80)
     
-    print("\nThis is faster and includes metadata.")
-    print("You'll need to manually download from:")
+    print("\nDownload them by hand from:")
     print("https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE161529")
     print("\nLook for 'Supplementary file' links - download all MTX files")
     
@@ -110,8 +37,8 @@ def download_geo_series_matrix():
     
     print(f"\nDownload to: {download_dir.absolute()}")
     print("\nFiles needed:")
-    print("  - GSE161529_*_matrix.mtx.gz (45 files)")
-    print("  - GSE161529_*_barcodes.tsv.gz (45 files)")
+    print("  - GSM*-matrix.mtx.gz (one per sample, 69 samples)")
+    print("  - GSM*-barcodes.tsv.gz (one per sample)")
     print("  - GSE161529_features.tsv.gz (1 shared file)")
     
     response = input("\nHave you downloaded these files? (yes/no): ")
@@ -386,18 +313,8 @@ def normalize_and_cluster(adata):
     del adata_hvg
     gc.collect()
     
-    # Batch correction with Harmony (optional)
-    try:
-        print("\nBatch correction with Harmony...")
-        import harmonypy as hm
-        ho = hm.run_harmony(adata.obsm['X_pca'], adata.obs, 'batch', max_iter_harmony=20)
-        adata.obsm['X_pca_harmony'] = ho.Z_corr.T
-        use_rep = 'X_pca_harmony'
-        print("Harmony complete")
-    except ImportError:
-        print("harmonypy not installed, skipping batch correction")
-        adata.obsm['X_pca_harmony'] = adata.obsm['X_pca'].copy()
-        use_rep = 'X_pca'
+    # No batch correction: clusters are built on the PCA embedding directly
+    use_rep = 'X_pca'
     
     # Clustering
     print("\nClustering...")
@@ -528,19 +445,7 @@ def main():
     print("\n" + "="*80)
     print("STEP 1: DOWNLOAD DATA")
     print("="*80)
-    print("\nChoose download method:")
-    print("  1. Manual download (RECOMMENDED)")
-    print("  2. Automatic download (requires SRA toolkit)")
-    
-    choice = input("\nEnter choice (1 or 2): ").strip()
-    
-    if choice == '1':
-        data_dir = download_geo_series_matrix()
-    elif choice == '2':
-        data_dir = download_gse161529()
-    else:
-        print("Invalid choice")
-        sys.exit(1)
+    data_dir = download_geo_series_matrix()
     
     # Step 2: Load samples
     samples = find_sample_files(data_dir)
@@ -559,8 +464,8 @@ def main():
     print("PIPELINE COMPLETE")
     print("="*80)
     print("\nNext steps:")
-    print("  1. Verify stromal markers: python check_gse161529.py")
-    print("  2. Run analysis pipeline: python run_complete_pipeline.py")
+    print("  1. Fix the sample metadata: python fix_metadata_gse161529.py")
+    print("  2. Run the analysis: python run_GSE161529.py")
     print("\n" + "="*80)
 
 

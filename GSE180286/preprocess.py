@@ -5,11 +5,10 @@ Processes 15 raw expression matrices from GSE180286 in chunks
 Uses direct sparse matrix construction to avoid dense intermediate arrays
 
 Runtime: ~45-60 minutes
-Memory: ~1-2 GB (reduced from 6+ GB)
+Memory: ~1-2 GB
 """
 
 import scanpy as sc
-import pandas as pd
 import numpy as np
 from pathlib import Path
 import gzip
@@ -114,10 +113,8 @@ def load_sample_sparse(filepath):
         year = patient_id[-4:]
         batch = f"batch_{year}"
         
-        if patient_id[0] in ['A', 'B', 'C']: #### WRONG
-            sample_type = 'primary'
-        else:
-            sample_type = 'metastatic'
+        # primary vs lymph node is set from the GEO sample IDs by set_sample_types.py
+        sample_type = 'unassigned'
     else:
         gsm_id = sample_id
         patient_id = sample_id
@@ -420,7 +417,7 @@ def main():
     DATA_DIR = './geo_raw_data'
     OUTPUT_DIR = './data'
     
-    # Load in batches (reduced from 5 to 3 for safety)
+    # Load two samples at a time to limit memory use
     adata = load_samples_in_batches(DATA_DIR, batch_size=2)
     
     # QC metrics
@@ -444,7 +441,7 @@ def main():
     print("\n" + "="*80)
     print("COMPLETE")
     print("="*80)
-    print("\nNext: python run_complete_pipeline.py")
+    print("\nNext: python set_sample_types.py, then python run_GSE180286.py")
 
 
 if __name__ == "__main__":

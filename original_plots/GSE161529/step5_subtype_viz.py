@@ -404,7 +404,7 @@ def create_subtype_comparison_heatmap(data, output_dir):
     
     fig, ax = plt.subplots(figsize=(8, 12))
     
-    sns.heatmap(matrix, cmap='RdYlBu_r', center=1.0, vmin=0, vmax=3,
+    sns.heatmap(matrix, cmap='YlOrRd', vmin=0,
                cbar_kws={'label': 'Stromal Exclusivity'},
                ax=ax, linewidths=0.5, linecolor='white',
                annot=False)

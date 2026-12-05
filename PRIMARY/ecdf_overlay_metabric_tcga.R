@@ -1,7 +1,8 @@
 #!/usr/bin/env Rscript
 # Overlay ECDFs (same axis) for METABRIC vs TCGA using the same target gene list.
 # - Labels target genes ONLY for METABRIC (TCGA unlabeled)
-# - Uses neutral (non-black) line colors and different linetypes
+# - Draws each cohort as a solid line in its own color (METABRIC slate gray, TCGA green);
+#   the dashed gray line is the expectation for randomly placed genes
 #
 # Expected inputs:
 #   METABRIC: ../Metabric/Metabric_stromal_analysis/enrichment_ranked_genes.csv
@@ -13,7 +14,7 @@
 # Output:
 #   ./combined_ecdf/figures/target_ecdf_overlay_metabric_tcga.png
 
-packages <- c("dplyr", "ggplot2", "ggrepel")
+packages <- c("ggplot2", "ggrepel")
 
 for (pkg in packages) {
   if (!require(pkg, character.only = TRUE, quietly = TRUE)) {
@@ -21,6 +22,9 @@ for (pkg in packages) {
     library(pkg, character.only = TRUE)
   }
 }
+
+# Fixed seed so ggrepel places the gene labels the same way on every run
+set.seed(1)
 
 sanitize_gene_symbols <- function(x) {
   x <- trimws(x)
@@ -90,7 +94,7 @@ plot_ecdf_overlay_metabric_tcga <- function(
   gene_set,
   title = "ECDF of target ranks (novel genes only): METABRIC vs TCGA",
   xlim = c(-2500, 20000),
-  colors = c("METABRIC" = "slategray4", "TCGA" = "#28bf50") # neutral, not black
+  colors = c("METABRIC" = "slategray4", "TCGA" = "#28bf50")
 ) {
   df_m <- make_ecdf_df(ranked_metabric, gene_set, "METABRIC")
   df_t <- make_ecdf_df(ranked_tcga,     gene_set, "TCGA")
@@ -101,28 +105,18 @@ plot_ecdf_overlay_metabric_tcga <- function(
   # METABRIC-only labels
   df_labels <- subset(df_all, dataset == "METABRIC")
 
-  # Null expectation diagonal: (1,0) to (N,1) for each dataset's N is different,
-  # but we want a single reference line; use the larger N for the x-axis.
+  # Null expectation: a diagonal from (1, 0) to (N, 1). The two cohorts rank slightly
+  # different numbers of genes, so the single reference line uses the larger N.
   Nmax <- max(length(ranked_metabric), length(ranked_tcga))
-  # Stop the line at the right edge of the x-axis (keeping its true slope 1/Nmax);
-  # otherwise xlim() drops the end point and the line is not drawn at all.
+  # The line stops at the right end of the x window (xlim[2]), keeping its slope 1/Nmax.
   x_end <- min(Nmax, xlim[2])
   df_null <- data.frame(rank = c(1, x_end), frac = c(0, x_end / Nmax))
 
   ggplot(df_all, aes(x = rank, y = frac, group = dataset)) +
-    # null expectation
-    geom_line(
-      data = df_null,
-      aes(x = rank, y = frac),
-      inherit.aes = FALSE,
-      linetype = 2,
-      linewidth = 0.7,
-      color = "gray60"
-    ) +
     # draw TCGA first so METABRIC can sit on top
     geom_line(
       data = subset(df_all, dataset == "TCGA"),
-      aes(color = dataset, linetype = dataset),
+      aes(color = dataset),
       linewidth = 1
     ) +
     geom_point(
@@ -134,9 +128,10 @@ plot_ecdf_overlay_metabric_tcga <- function(
     ) +
     geom_line(
       data = subset(df_all, dataset == "METABRIC"),
-      aes(color = dataset, linetype = dataset),
+      aes(color = dataset),
       linewidth = 1.1
     ) +
+    # null expectation, drawn over both cohort lines
     geom_line(
       data = df_null,
       aes(x = rank, y = frac),
@@ -169,21 +164,21 @@ plot_ecdf_overlay_metabric_tcga <- function(
       show.legend = FALSE
     ) +
     scale_color_manual(values = colors) +
-    scale_linetype_manual(values = c("TCGA" = "solid", "METABRIC" = "solid")) +
     labs(
       title = title,
       subtitle = "METABRIC genes labeled; TCGA unlabeled; dashed gray = null expectation",
       x = "Gene rank (most stromal-aligned → least)",
       y = "Cumulative fraction of targets",
-      color = "",
-      linetype = ""
+      color = ""
     ) +
     theme_minimal() +
-    coord_cartesian(xlim = xlim) + coord_fixed(ratio = 20000)
+    # coord_fixed draws 1.0 on the y-axis as long as 20,000 ranks on the x-axis, and it
+    # zooms to xlim without removing data
+    coord_fixed(ratio = 20000, xlim = xlim)
 }
 
 # Command line: Rscript ecdf_overlay_metabric_tcga.R <gene list>
-# Without arguments the script asks for these instead.
+# Without arguments (for example in RStudio) the script asks for the gene list instead.
 cli_args <- commandArgs(trailingOnly = TRUE)
 answer <- function(i) {
   if (length(cli_args) == 0) return(readline())
@@ -238,14 +233,11 @@ main <- function() {
     title           = "ECDF of target ranks (novel genes only): METABRIC vs TCGA",
     xlim            = c(-2500, 20000),
     colors          = c("METABRIC" = "slategray4", "TCGA" = "#28bf50")
-  ) + xlim(-2500, 20000)
+  )
   if (!is.null(p)) print(p)
   dev.off()
 
   cat("Saved overlay ECDF to:\n  ", normalizePath(out_png, winslash = "/", mustWork = FALSE), "\n\n")
 }
 
-# Run if executed as a script
-if (sys.nframe() == 0) {
-  main()
-}
+main()

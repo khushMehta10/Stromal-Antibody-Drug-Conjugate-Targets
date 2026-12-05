@@ -2,8 +2,11 @@
 """
 Cross-dataset figures from composite/ (run composite_scoring.py first).
 
+Red gene labels mark known ADC targets (config.KNOWN_ADC_TARGETS), as in README.md.
+
 composite/figures/
   fig2_composite_all.pdf            top-25 genes by composite score, all tumor samples
+  fig2_frequency_all.pdf            top-25 genes by frequency in the top-15 lists, all tumor samples
   fig2b_<group>_composite.pdf       same per group (Primary, Metastatic, ERpos, HER2pos, TNBC)
   fig3_presence_absence.pdf         top-25 genes x all samples (present in sample's top-15?), grouped by dataset
   fig4_primary_vs_metastatic.pdf    composite score primary vs metastatic, top genes labeled
@@ -28,7 +31,7 @@ from common import config  # noqa: E402
 
 COMP = ROOT / 'composite'
 FIG = COMP / 'figures'
-KNOWN = set(config.KNOWN_STROMAL_SURFACE_MARKERS)
+KNOWN = set(config.KNOWN_ADC_TARGETS)
 BLUE = '#325ea8'
 DATASET_COLORS = {'GSE161529': '#1f77b4', 'GSE167036': '#ff7f0e', 'GSE176078': '#2ca02c',
                   'GSE180286': '#d62728', 'GSE305078': '#9467bd', 'GSE306201': '#8c564b'}
@@ -98,13 +101,13 @@ def presence_absence(top_n=25):
                loc='center left', bbox_to_anchor=(1.0, 0.5), frameon=False, fontsize=7)
     sns.heatmap(mat, ax=ax1, cmap=['white', BLUE], cbar=False, linewidths=0.3, linecolor='#dddddd',
                 xticklabels=False)
-    ax1.set_xlabel(f'Tumor samples (n = {mat.shape[1]}; P = primary, M = metastatic ordered within dataset)')
+    ax1.set_xlabel(f'Tumor samples (n = {mat.shape[1]}), grouped by dataset; '
+                   'metastatic before primary within each dataset')
     ax1.set_ylabel('Gene')
     _color_known(ax1)
     fig.suptitle(f'Presence of the top-{top_n} composite genes in each sample\'s top-15 list', y=0.95)
     fig.savefig(FIG / 'fig3_presence_absence.pdf', bbox_inches='tight')
     plt.close(fig)
-    frac = used.groupby('dataset')['stage'].apply(lambda s: (s == 'metastatic').mean())
     return mat
 
 

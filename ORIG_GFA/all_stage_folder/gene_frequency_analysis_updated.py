@@ -235,7 +235,7 @@ def create_frequency_barplot(df_summary, subtype_name, output_dir):
     ax.set_xlabel('Frequency (%)', fontsize=12, fontweight='bold')
     ax.set_ylabel('Gene', fontsize=12, fontweight='bold')
     ax.set_title(f'{subtype_name}: Top {TOP_N_GENES} Genes by Frequency\n'
-                 f'(n={top_genes["n_patients"].iloc[0]} patients)',
+                 f'(n={int(round(100 * top_genes["n_patients"].iloc[0] / top_genes["frequency_pct"].iloc[0]))} samples)',
                  fontsize=14, fontweight='bold')
     
     # Add frequency threshold lines
@@ -273,11 +273,7 @@ def create_ranked_barplot(df_summary, subtype_name, output_dir, sort_by, ascendi
 
     fig, ax = plt.subplots(figsize=(8, 6))
 
-    # Use viridis mapped to the plotted values (normalized)
     vals = plot_df[sort_by].astype(float).values
-    vmin, vmax = np.nanmin(vals), np.nanmax(vals)
-    denom = (vmax - vmin) if vmax != vmin else 1.0
-    # colors = plt.cm.viridis((vals - vmin) / denom)
 
     ax.barh(range(len(plot_df)), vals, color='#325ea8', zorder=3)
     ax.set_yticks(range(len(plot_df)))
@@ -513,7 +509,7 @@ def create_rank_vs_frequency_scatter(df_summary, subtype_name, output_dir):
                    xytext=(5, 5),
                    textcoords='offset points')
     
-    ax.set_xlabel('Mean Rank Across Patients', fontsize=12, fontweight='bold')
+    ax.set_xlabel('Mean Rank Across Samples', fontsize=12, fontweight='bold')
     ax.set_ylabel('Frequency (%)', fontsize=12, fontweight='bold')
     ax.set_title(f'{subtype_name}: Gene Rank vs Frequency\n'
                  f'Color = Mean log2FC',
@@ -526,8 +522,6 @@ def create_rank_vs_frequency_scatter(df_summary, subtype_name, output_dir):
     
     ax.grid(alpha=0.3)
 
-    # Most frequent at the top
-    ax.invert_yaxis()
 
     plt.tight_layout()
     plt.savefig(f'{output_dir}/{subtype_name}_rank_vs_frequency.png', dpi=300, bbox_inches='tight')
