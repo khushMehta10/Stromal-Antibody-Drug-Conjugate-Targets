@@ -21,6 +21,9 @@ Edits made to the copies of the original scripts (the originals are not changed)
     scripts' hand-picked list of classic fibroblast markers
   * GFA: the presence/absence heatmap no longer prints sample IDs under its columns (100+
     overlapping labels were unreadable) and labels the axis "Tumor samples (n = N)"
+  * GFA (Figure 4): the primary-vs-metastatic scatter uses smaller gene labels placed so they
+    do not overlap, and the subtype exclusivity heatmap is wider so its column labels no
+    longer run together (see patch_fig4)
 """
 import re
 import shutil
@@ -252,6 +255,171 @@ def patch_gfa(text, folder=''):
                       "# Known ADC targets (red labels); set by make_original_figures.py\n"
                       f"known_markers = {sorted(KNOWN_ADC_TARGETS)!r}", text)
     assert n == 1, 'known_markers list not found in ORIG_GFA script'
+    # (5) Figure 4 panels (see patch_fig4)
+    return patch_fig4(text, folder)
+
+
+# Label placement for the primary-vs-metastatic scatter (Figure 4, left). The original code
+# spread the 25 labels on a fixed circle around their points, so most of them overlapped.
+FIG4_LABEL_HELPER = '''
+def _place_labels(ax, xs, ys, labels, fontsize, marker_size, soft_xy=None, soft_size=0):
+    """Put each label beside its point without overlapping other labels or the labeled
+    points (and, where possible, the gray points). Offsets are tried at growing distances
+    in 24 directions. A label that had to move away gets a thin gray line to its point;
+    the line never crosses another label and, where possible, no other point or line."""
+    from matplotlib.transforms import Bbox
+    ax.set_xlim(ax.get_xlim())
+    ax.set_ylim(ax.get_ylim())
+    fig = ax.figure
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    pt = fig.dpi / 72.0
+    xy = ax.transData.transform(np.column_stack([xs, ys]))
+    mr = np.sqrt(marker_size) / 2 * pt
+    hard = [Bbox.from_extents(x - mr, y - mr, x + mr, y + mr) for x, y in xy]
+    # a label keeps clear of every other labeled point, so it cannot be read as that point's label
+    clear = mr + 5 * pt
+    near = [Bbox.from_extents(x - clear, y - clear, x + clear, y + clear) for x, y in xy]
+    soft = []
+    if soft_xy is not None and len(soft_xy):
+        sr = np.sqrt(soft_size) / 2 * pt
+        soft = [Bbox.from_extents(x - sr, y - sr, x + sr, y + sr)
+                for x, y in ax.transData.transform(np.asarray(soft_xy, dtype=float))]
+    frame = ax.get_window_extent(renderer)
+    sizes = []
+    for lab in labels:
+        t = ax.text(0, 0, lab, fontsize=fontsize)
+        bb = t.get_window_extent(renderer)
+        sizes.append((bb.width, bb.height))
+        t.remove()
+    placed, lines = [], []
+
+    def inside(pts, bb):
+        return ((pts[:, 0] >= bb.x0) & (pts[:, 0] <= bb.x1) &
+                (pts[:, 1] >= bb.y0) & (pts[:, 1] <= bb.y1))
+
+    def candidate(i, r, a):
+        dx, dy = r * np.cos(a), r * np.sin(a)
+        ha = 'left' if dx > 0.5 else ('right' if dx < -0.5 else 'center')
+        va = 'bottom' if dy > 0.5 else ('top' if dy < -0.5 else 'center')
+        w, h = sizes[i]
+        x, y = xy[i, 0] + dx * pt, xy[i, 1] + dy * pt
+        x0 = {'left': x, 'right': x - w, 'center': x - w / 2}[ha]
+        y0 = {'bottom': y, 'top': y - h, 'center': y - h / 2}[va]
+        return dx, dy, ha, va, Bbox.from_bounds(x0, y0, w, h)
+
+    def leader(i, bb):
+        c = np.array([(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2])
+        seg = xy[i] + (c - xy[i]) * np.linspace(0, 1, 40)[:, None]
+        seg = seg[~inside(seg, bb)]
+        return seg[np.hypot(*(seg - xy[i]).T) > mr]
+
+    def crosses(p1, p2, q1, q2):
+        def side(a, b, c):
+            return np.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+        return side(p1, p2, q1) != side(p1, p2, q2) and side(q1, q2, p1) != side(q1, q2, p2)
+
+    def conflicts(i, r, bb, use_soft, strict_lines):
+        # number of conflicts for a candidate label box (0 = acceptable)
+        if bb.x0 < frame.x0 or bb.x1 > frame.x1 or bb.y0 < frame.y0 or bb.y1 > frame.y1:
+            return 1000
+        g = Bbox.from_extents(bb.x0 - pt, bb.y0 - pt, bb.x1 + pt, bb.y1 + pt)
+        # weights: overlaps are never accepted while any other spot exists; a crossing of two
+        # lines is worse than a line passing over a point
+        n = 100 * sum(g.overlaps(o) for o in placed)
+        n += 100 * sum(g.overlaps(o) for j, o in enumerate(near) if j != i)
+        n += 100 * g.overlaps(hard[i])
+        n += sum(g.overlaps(o) for o in soft) if use_soft else 0
+        n += 20 * sum(bool(inside(seg, g).any()) for seg in lines)
+        if r > 4:
+            seg = leader(i, bb)
+            n += 100 * sum(bool(inside(seg, o).any()) for o in placed)
+            if strict_lines and len(seg) >= 2:
+                n += sum(bool(inside(seg, o).any()) for j, o in enumerate(hard) if j != i)
+                n += 10 * sum(bool(crosses(seg[0], seg[-1], q[0], q[-1])) for q in lines if len(q) >= 2)
+        return n
+
+    dist = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    order = np.argsort(-(dist < 30 * pt).sum(axis=1), kind='stable')  # crowded points first
+    angles = np.deg2rad([0, 180, 90, 270, 45, 135, 225, 315, 15, 165, 195, 345,
+                         30, 150, 210, 330, 60, 120, 240, 300, 75, 105, 255, 285])
+    radii = [4, 7, 10, 14, 18, 23, 29, 36, 44, 53, 63, 75, 88]
+    for i in order:
+        best = None
+        # first choice: no conflicts at all; then allow the label to sit on gray points
+        for use_soft in (True, False):
+            for r in radii:
+                for a in angles:
+                    dx, dy, ha, va, bb = candidate(i, r, a)
+                    if conflicts(i, r, bb, use_soft, True) == 0:
+                        best = (dx, dy, ha, va, r, bb)
+                        break
+                if best:
+                    break
+            if best:
+                break
+        if best is None:
+            # least-bad spot: no label overlaps or crossing lines; fewest lines over points
+            scored = []
+            for r in radii:
+                for a in angles:
+                    dx, dy, ha, va, bb = candidate(i, r, a)
+                    scored.append((conflicts(i, r, bb, False, True), r, (dx, dy, ha, va, r, bb)))
+            best = min(scored, key=lambda t: (t[0], t[1]))[2]
+        dx, dy, ha, va, r, bb = best
+        line = None
+        if r > 4:
+            line = dict(arrowstyle='-', lw=0.4, color='gray', alpha=0.8,
+                        shrinkA=1, shrinkB=np.sqrt(marker_size) / 2)
+            lines.append(leader(i, bb))
+        ax.annotate(labels[i], (xs[i], ys[i]), xytext=(dx, dy), textcoords='offset points',
+                    fontsize=fontsize, ha=ha, va=va, arrowprops=line, zorder=4)
+        placed.append(bb)
+
+'''
+
+
+def patch_fig4(text, folder):
+    """Figure 4 edits, made to the copies of the ORIG_GFA scripts:
+    left panel (stage folder, primary vs metastatic scatter): smaller gene labels placed so
+    they do not overlap, smaller markers and a wider canvas; right panel (subtype folder,
+    exclusivity heatmap): a wider canvas so the ER+, HER2+ and TNBC labels no longer run together."""
+    def edit_function(text, name, swaps):
+        start = text.index(f'def {name}(')
+        end = text.index('\ndef ', start + 10)
+        body = text[start:end]
+        for old, new in swaps:
+            if isinstance(old, re.Pattern):
+                body, k = old.subn(lambda m: new, body)
+            else:
+                k = body.count(old)
+                body = body.replace(old, new)
+            assert k == 1, f'Figure 4 patch: expected one match in {name}: {getattr(old, "pattern", old)[:60]!r}'
+        return text[:start] + body + text[end:], start
+
+    if folder == 'all_stage_folder':
+        circle_labels = re.compile(r"    angles = np\.linspace\(0, 2\*np\.pi, len\(top\), endpoint=False\)\n"
+                                   r".*?alpha=0\.6\n            \)\n        \)\n", re.S)
+        place = ("    plt.tight_layout()\n"
+                 "    others = df.drop(top.index)\n"
+                 "    _place_labels(ax, top['exclusivity_mean_primary'].values,\n"
+                 "                  top['exclusivity_mean_metastatic'].values,\n"
+                 "                  top['gene'].astype(str).tolist(), fontsize=6, marker_size=28,\n"
+                 "                  soft_xy=np.column_stack([others['exclusivity_mean_primary'],\n"
+                 "                                           others['exclusivity_mean_metastatic']]),\n"
+                 "                  soft_size=14)\n")
+        text, start = edit_function(text, 'create_primary_vs_metastatic_plot', [
+            ('fig, ax = plt.subplots(figsize=(3.5, 3.5))', 'fig, ax = plt.subplots(figsize=(4.2, 3.4))'),
+            ('alpha=0.5, s=35, c=\'gray\')', 'alpha=0.5, s=14, c=\'gray\')'),
+            ('s=70, c=\'#325ea8\', alpha=0.8)', 's=28, c=\'#325ea8\', alpha=0.8)'),
+            (circle_labels, ''),
+            ('    plt.tight_layout()\n', place),
+        ])
+        text = text[:start] + FIG4_LABEL_HELPER.lstrip('\n') + '\n' + text[start:]
+    elif folder == 'all_subtype_folder':
+        text, _ = edit_function(text, 'create_subtype_comparison_heatmap', [
+            ('fig, ax = plt.subplots(figsize=(3, 4))', 'fig, ax = plt.subplots(figsize=(3.6, 4))'),
+        ])
     return text
 
 
