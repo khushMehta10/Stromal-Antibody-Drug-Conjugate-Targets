@@ -12,6 +12,9 @@ Dataset: GSE180286
 """
 
 import h5py
+import numpy as np
+import pandas as pd
+from anndata.io import read_elem, write_elem
 from pathlib import Path
 
 # Primary breast cancer GSM IDs (should be 'primary')
@@ -64,130 +67,39 @@ def patch_h5ad():
     else:
         print(f"\nBackup already exists: {backup_path.name}")
     
-    # Open h5ad file for reading and modification
+    # Read only the cell metadata (obs), set sample_type from gsm_id and write obs
+    # back. The expression matrix is not loaded.
     print("\nLoading metadata...")
-    
+
     with h5py.File(h5ad_path, 'r+') as f:
-        obs_group = f['obs']
-        
-        # Load gsm_id
-        print("   Loading gsm_id column...")
-        gsm_item = obs_group['gsm_id']
-        
-        if isinstance(gsm_item, h5py.Group):
-            gsm_codes = gsm_item['codes'][:]
-            gsm_categories = gsm_item['categories'][:]
-            gsm_categories = [x.decode('utf-8') if isinstance(x, bytes) else str(x) 
-                             for x in gsm_categories]
-            gsm_ids = [gsm_categories[int(i)] for i in gsm_codes]
-        else:
-            gsm_data = gsm_item[:]
-            gsm_ids = [x.decode('utf-8') if isinstance(x, bytes) else str(x) for x in gsm_data]
-        
-        print("   Loading sample_type column...")
-        sample_type_item = obs_group['sample_type']
-        
-        if isinstance(sample_type_item, h5py.Group):
-            # Categorical
-            sample_codes = sample_type_item['codes'][:]
-            sample_categories = sample_type_item['categories'][:]
-            sample_categories = [x.decode('utf-8') if isinstance(x, bytes) else str(x) 
-                                for x in sample_categories]
-            
-            print(f"\nCurrent sample_type categories: {sample_categories}")
-            
-            # Ensure both 'primary' and 'metastatic' categories exist
-            if 'primary' not in sample_categories:
-                print("\nAdding 'primary' category...")
-                sample_categories.append('primary')
-            
-            if 'metastatic' not in sample_categories:
-                print("\nAdding 'metastatic' category...")
-                sample_categories.append('metastatic')
-            
-            # Update categories if needed
-            sample_type_item['categories'][...] = [x.encode('utf-8') for x in sample_categories]
-            
-            primary_code = sample_categories.index('primary')
-            metastatic_code = sample_categories.index('metastatic')
-            
-            print(f"\n   Categories updated: {sample_categories}")
-            print(f" 'primary' code: {primary_code}")
-            print(f" 'metastatic' code: {metastatic_code}")
-            
-            # Find cells to update
-            print("\nFinding cells to update...")
-            primary_cells = []
-            metastatic_cells = []
-            
-            for i, gsm_id in enumerate(gsm_ids):
-                if gsm_id in PRIMARY_GSMS:
-                    primary_cells.append(i)
-                elif gsm_id in LYMPH_NODE_GSMS:
-                    metastatic_cells.append(i)
-            
-            print(f"   Found {len(primary_cells):,} cells from PRIMARY samples")
-            print(f"   Found {len(metastatic_cells):,} cells from LYMPH NODE samples")
-            
-            # Update codes
-            current_codes = sample_type_item['codes'][:]
-            
-            if len(primary_cells) > 0:
-                print(f"\nUpdating PRIMARY samples to code {primary_code}...")
-                for cell_idx in primary_cells:
-                    current_codes[cell_idx] = primary_code
-                print(f"   Updated {len(primary_cells):,} cells")
-            
-            if len(metastatic_cells) > 0:
-                print(f"\nUpdating LYMPH NODE samples to code {metastatic_code}...")
-                for cell_idx in metastatic_cells:
-                    current_codes[cell_idx] = metastatic_code
-                print(f"   Updated {len(metastatic_cells):,} cells")
-            
-            # Write back
-            sample_type_item['codes'][...] = current_codes
-            
-            # Show summary by GSM
-            print("\nUpdated samples:")
-            print("\n   PRIMARY SAMPLES:")
-            for gsm in sorted(PRIMARY_GSMS):
-                n_cells = sum(1 for g in gsm_ids if g == gsm)
-                if n_cells > 0:
-                    patient = gsm_to_patient(gsm)
-                    print(f"   {gsm} ({patient}): {n_cells:,} cells → primary")
-            
-            print("\n   METASTATIC SAMPLES (Lymph Nodes):")
-            for gsm in sorted(LYMPH_NODE_GSMS):
-                n_cells = sum(1 for g in gsm_ids if g == gsm)
-                if n_cells > 0:
-                    patient = gsm_to_patient(gsm)
-                    print(f"   {gsm} ({patient}): {n_cells:,} cells → metastatic")
-        
-        else:
-            print("\nsample_type is not categorical, using direct string update...")
-            
-            sample_data = sample_type_item[:]
-            sample_types = [x.decode('utf-8') if isinstance(x, bytes) else str(x) 
-                           for x in sample_data]
-            
-            primary_updated = 0
-            metastatic_updated = 0
-            
-            for i, gsm_id in enumerate(gsm_ids):
-                if gsm_id in PRIMARY_GSMS:
-                    sample_types[i] = 'primary'
-                    primary_updated += 1
-                elif gsm_id in LYMPH_NODE_GSMS:
-                    sample_types[i] = 'metastatic'
-                    metastatic_updated += 1
-            
-            # Convert back to bytes and write
-            sample_data_new = [x.encode('utf-8') for x in sample_types]
-            sample_type_item[...] = sample_data_new
-            
-            print(f"   Updated {primary_updated:,} cells to 'primary'")
-            print(f"   Updated {metastatic_updated:,} cells to 'metastatic'")
-    
+        obs = read_elem(f['obs'])
+        gsm_ids = obs['gsm_id'].astype(str)
+
+        unknown = sorted(set(gsm_ids) - PRIMARY_GSMS - LYMPH_NODE_GSMS)
+        if unknown:
+            print(f"\nERROR: GSM IDs not in the primary or lymph-node lists: {unknown}")
+            return False
+
+        labels = np.where(gsm_ids.isin(PRIMARY_GSMS), 'primary', 'metastatic')
+        obs['sample_type'] = pd.Categorical(labels, categories=['metastatic', 'primary'])
+        write_elem(f, 'obs', obs)
+
+    print(f"   Set {int((labels == 'primary').sum()):,} cells to 'primary'")
+    print(f"   Set {int((labels == 'metastatic').sum()):,} cells to 'metastatic'")
+
+    # Show summary by GSM
+    counts = gsm_ids.value_counts()
+    print("\nUpdated samples:")
+    print("\n   PRIMARY SAMPLES:")
+    for gsm in sorted(PRIMARY_GSMS):
+        if gsm in counts:
+            print(f"   {gsm} ({gsm_to_patient(gsm)}): {counts[gsm]:,} cells → primary")
+
+    print("\n   METASTATIC SAMPLES (Lymph Nodes):")
+    for gsm in sorted(LYMPH_NODE_GSMS):
+        if gsm in counts:
+            print(f"   {gsm} ({gsm_to_patient(gsm)}): {counts[gsm]:,} cells → metastatic")
+
     print("\n" + "="*80)
     print("SAMPLE TYPES SET")
     print("="*80)

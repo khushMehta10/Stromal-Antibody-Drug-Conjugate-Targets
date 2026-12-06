@@ -7,7 +7,7 @@ echo "========================================================================"
 # Download the RAW tar file
 echo ""
 echo "Downloading GSE180286_RAW.tar..."
-wget ftp://ftp.ncbi.nlm.nih.gov/geo/series/GSE180nnn/GSE180286/suppl/GSE180286_RAW.tar
+curl -fL -O https://ftp.ncbi.nlm.nih.gov/geo/series/GSE180nnn/GSE180286/suppl/GSE180286_RAW.tar
 
 if [ ! -f "GSE180286_RAW.tar" ]; then
     echo "Download failed!"
@@ -50,20 +50,10 @@ N_FILES=$(ls -1 | wc -l)
 echo ""
 echo "Total files: $N_FILES"
 
-# Look for features files
+# Count the per-sample expression tables that preprocess.py reads
+N_TABLES=$(ls -1 *expression_matrix.txt.gz 2>/dev/null | wc -l)
 echo ""
-echo "Looking for features/genes files..."
-ls -1 | grep -i "features\|genes" || echo "No features files found with standard names"
-
-# Look for matrix files
-echo ""
-echo "Looking for matrix files..."
-ls -1 | grep -i "matrix" || echo "No matrix files found"
-
-# Look for barcodes
-echo ""
-echo "Looking for barcode files..."
-ls -1 | grep -i "barcode" || echo "No barcode files found"
+echo "Expression tables (*expression_matrix.txt.gz): $N_TABLES (expected 15)"
 
 # Show sample of file types
 echo ""
@@ -77,12 +67,6 @@ echo "========================================================================"
 echo ""
 echo "Files extracted to: geo_raw_data/"
 echo ""
-echo "Look for files named like:"
-echo "  - *_features.tsv.gz (gene information)"
-echo "  - *_matrix.mtx.gz (count matrix)"
-echo "  - *_barcodes.tsv.gz (cell barcodes)"
-echo ""
-echo "Once you identify the features file, extract it:"
-echo "  gunzip geo_raw_data/*features*.gz"
+echo "Next step: python preprocess.py"
 echo ""
 echo "========================================================================"

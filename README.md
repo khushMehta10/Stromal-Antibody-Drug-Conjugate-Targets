@@ -22,11 +22,11 @@ ADCs deliver a cytotoxic drug to cells that carry their target protein. The ADCs
 - **MXRA8** is the leading candidate beyond the established fibroblast markers: it is among the top 15 genes in 89.5% of tumor samples.
 - The candidate sets are strongly enriched among the genes most correlated with stromal content in all three bulk cohorts: normalized enrichment score 2.44 in TCGA-BRCA, 2.48 in METABRIC and 2.70 in MET500, with permutation p = 0.0002 in each (the minimum attainable).
 
-In figures 1–4, gene names in red are known ADC targets (EGFR, FAP, GPC3, LRRC15 and MCAM): genes whose protein is the target of an ADC that has entered clinical trials.
+In figures 1–3 and 4b, gene names in red are known ADC targets (EGFR, FAP, GPC3, LRRC15 and MCAM): genes whose protein is the target of an ADC that has entered clinical trials.
 
-**1. Presence of the top 25 genes in each tumor sample.** A filled cell means the gene is among that sample's 15 highest-scoring genes.
+**1. Presence of the 25 most frequent genes in each tumor sample.** These are the 25 genes found in the most samples' top 15; they match the composite top 25 in figure 2 except that TSPAN4 replaces EGFR. A filled cell means the gene is among that sample's 15 highest-scoring genes.
 
-![Presence/absence matrix of the top 25 genes across 124 tumor samples](figures/1_presence_absence_heatmap.png)
+![Presence/absence matrix of the 25 most frequent genes across 124 tumor samples](figures/1_presence_absence_heatmap.png)
 
 **2. Top 25 genes by composite score across all 124 tumor samples.**
 

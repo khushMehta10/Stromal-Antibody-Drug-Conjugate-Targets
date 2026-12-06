@@ -40,7 +40,8 @@ load_target_list <- function(target_file) {
   }
 
   if (grepl("\\.(csv|tsv)$", tolower(target_file))) {
-    targets_df <- read.csv(target_file, stringsAsFactors = FALSE, header = TRUE)
+    sep <- if (grepl("\\.tsv$", tolower(target_file))) "\t" else ","
+    targets_df <- read.csv(target_file, sep = sep, stringsAsFactors = FALSE, header = TRUE)
     targets <- as.character(targets_df[[1]])
   } else {
     targets <- readLines(target_file)
