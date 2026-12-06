@@ -317,7 +317,7 @@ def prepare_for_pipeline(adata):
             for val, count in values.items():
                 print(f"      {val}: {count:,} cells")
         
-        # Prefer cell_label or main_label, avoid sample_type
+        # Prefer main_label, then cell_label
         if 'main_label' in celltype_candidates:
             celltype_col = 'main_label'
         elif 'cell_label' in celltype_candidates:

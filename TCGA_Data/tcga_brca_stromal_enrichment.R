@@ -127,7 +127,7 @@ download_tcga_data <- function() {
 
   tryCatch({
     download.file(url, temp_file, mode = "wb", quiet = FALSE)
-    cat("\nDownload complete!\n")
+    cat("\nDownload complete.\n")
   }, error = function(e) {
     stop("Download failed: ", conditionMessage(e))
   })
@@ -323,7 +323,7 @@ estimate_cell_proportions <- function(expr_data, reference, sample_info) {
 
     if (length(high_genes) == 0) {
       proportions[[cell_type]] <- NA
-      cat("  WARNING: No high markers found!\n\n")
+      cat("  WARNING: no high markers found.\n\n")
       next
     }
 
@@ -880,7 +880,7 @@ main <- function() {
   }
 
   cat("\n", strrep("=", 70), "\n")
-  cat("ANALYSIS COMPLETE!\n")
+  cat("Analysis complete.\n")
   cat(strrep("=", 70), "\n")
   cat("\nFiles created/updated:\n")
   cat("  cell_type_proportions.csv\n")

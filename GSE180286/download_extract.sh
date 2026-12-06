@@ -10,7 +10,7 @@ echo "Downloading GSE180286_RAW.tar..."
 curl -fL -O https://ftp.ncbi.nlm.nih.gov/geo/series/GSE180nnn/GSE180286/suppl/GSE180286_RAW.tar
 
 if [ ! -f "GSE180286_RAW.tar" ]; then
-    echo "Download failed!"
+    echo "Download failed."
     exit 1
 fi
 
@@ -37,7 +37,7 @@ tar -xvf ../GSE180286_RAW.tar
 echo ""
 echo "Extraction complete"
 
-# List what we got
+# List the extracted files
 echo ""
 echo "========================================================================"
 echo "EXTRACTED FILES"

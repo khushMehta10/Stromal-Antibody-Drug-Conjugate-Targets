@@ -50,7 +50,7 @@ def patch_h5ad():
     h5ad_path = Path('./data/dataset.h5ad')
     
     if not h5ad_path.exists():
-        print(f"\nERROR: {h5ad_path} not found! Run this script from the GSE180286 folder.")
+        print(f"\nERROR: {h5ad_path} not found. Run this script from the GSE180286 folder.")
         return False
     
     print(f"\nFile: {h5ad_path.absolute()}")
@@ -138,4 +138,4 @@ if __name__ == "__main__":
     success = patch_h5ad()
     
     if success:
-        print("\nAll done.")
+        print("\nDone.")

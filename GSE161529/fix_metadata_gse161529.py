@@ -1,17 +1,13 @@
 #!/usr/bin/env python
 """
-Rewrite the sample metadata in GSE161529/data/dataset.h5ad from the GEO series
-matrix instead of parsing it out of file names.
+Set the sample metadata in GSE161529/data/dataset.h5ad from the GEO series
+matrix. The file names do not encode subtype, patient or stage reliably:
+  * "HER2" contains "ER", so a substring test cannot separate HER2+ from ER+.
+  * TN-B1-<patient> names put "B1" (BRCA1) where other names put the patient.
+  * B1-<patient> marks BRCA1 pre-neoplastic tissue, not TNBC.
+  * Normal tissue has no stage in its name.
 
-Why: the file-name parser in download_preprocess_gse161529.py mislabels samples.
-  * It tests `'ER' in subtype_code` before `== 'HER2'`, and "HER2" contains
-    "ER", so all six HER2+ tumors come out ER+.
-  * For TN-B1-<patient> names it takes the second token ("B1") as the patient,
-    merging four different BRCA1-mutant TNBC patients into one patient "B1".
-  * B1-<patient> (BRCA1 pre-neoplastic tissue) comes out TNBC.
-  * Normal tissue comes out as stage 'primary'.
-
-New obs columns (old ones are kept with an `orig_` prefix for traceability):
+New obs columns (the originals are kept with an `orig_` prefix):
   patient_id      GEO "patient" field (e.g. 0064)
   cancer_type     GEO "cancer type" verbatim
   cancer_subtype  ER+ | PR+ | HER2+ | TNBC | Normal | BRCA1-preneoplastic

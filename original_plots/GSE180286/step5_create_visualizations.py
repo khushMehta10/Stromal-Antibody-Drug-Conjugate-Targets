@@ -1,7 +1,7 @@
 """
 STEP 5: Create Visualizations
 ==============================
-Creates publication-quality figures for conference presentation
+Creates the per-dataset figures
 
 Input: All results from previous steps
 Output: ./results/figures/*.pdf
@@ -358,7 +358,7 @@ def main():
     # Create figures
     create_top_targets_barplot(data, output_dir)
     create_volcano_plot(data, output_dir)
-    # create_patient_heatmap(data, output_dir)
+    create_patient_heatmap(data, output_dir)
     create_primary_vs_metastatic_plot(data, output_dir)
     create_summary_statistics_plot(data, output_dir)
     create_summary_table(data, output_dir)

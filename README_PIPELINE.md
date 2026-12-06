@@ -35,7 +35,7 @@ All files are written to `<dataset>/results/`.
 `composite/` holds the pooled analysis: one folder per group (All, Primary,
 Metastatic, ERpos, HER2pos, TNBC) with `gene_frequency_summary.csv` and
 `top25_composite.txt` (the list to feed the TCGA/METABRIC/MET500 scripts),
-plus `sample_counts.csv` (the *n* to quote) and `samples_used.csv`.
+plus `sample_counts.csv` (samples per dataset and group) and `samples_used.csv`.
 
 ## Definitions (identical across datasets)
 

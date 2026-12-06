@@ -93,7 +93,7 @@ def find_sample_files(data_dir):
             print(f"  {matrix_file.name} - missing barcodes")
     
     if len(samples) == 0:
-        raise FileNotFoundError("No complete sample sets found!")
+        raise FileNotFoundError("No complete sample sets found.")
     
     print(f"\nTotal samples: {len(samples)}")
     return samples
@@ -324,7 +324,7 @@ def normalize_and_cluster(adata):
     
     print(f"{adata.obs['leiden'].nunique()} Leiden clusters")
     
-    # Basic cell type annotation (OPTIMIZED FOR LARGE DATASETS)
+    # Basic cell type annotation
     print("\nAnnotating cell types (this may take 5-10 minutes)...")
     
     # Simple marker-based annotation

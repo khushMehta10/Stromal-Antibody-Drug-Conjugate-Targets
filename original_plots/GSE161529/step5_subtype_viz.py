@@ -201,7 +201,6 @@ def create_patient_heatmap(data, output_dir):
         # Map subtypes to numbers for imshow
         subtype_to_num = {'ER+': 0, 'TNBC': 1, 'HER2+': 2, 'Normal': 3, 'Unknown': 4}
         subtype_to_color = {0: 'pink', 1: 'purple', 2: 'orange', 3: 'lightgreen', 4: 'gray'}
-        print(matrix)
         # Match matrix column order and convert to numbers
         ordered_subtypes = [patient_subtypes.get(p, 'Unknown') for p in matrix.columns]
         numeric_subtypes = [subtype_to_num.get(s, 4) for s in ordered_subtypes]
@@ -605,7 +604,7 @@ def main():
     # Core figures
     create_top_targets_barplot(data, output_dir)
     create_volcano_plot(data, output_dir)
-    # create_patient_heatmap(data, output_dir)
+    create_patient_heatmap(data, output_dir)
     create_primary_vs_metastatic_plot(data, output_dir)
     
     # Subtype-specific figures

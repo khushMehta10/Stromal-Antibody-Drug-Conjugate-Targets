@@ -1,7 +1,7 @@
 """
 STEP 5: Create Visualizations
 ==============================
-Creates publication-quality figures for conference presentation
+Creates the per-dataset figures
 
 Input: All results from previous steps
 Output: ./results/figures/*.pdf

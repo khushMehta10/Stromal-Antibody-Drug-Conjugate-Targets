@@ -4,8 +4,8 @@ Produce the figures with the ORIGINAL figure code (the step5 plotting scripts in
 original_plots/ and the ORIG_GFA gene-frequency scripts), fed with the pipeline results.
 
 Per dataset
-  * builds the input files the original step5 expects (legacy names/columns)
-    in  <dataset>/results/_legacy_view/results/
+  * builds the input files the step5 scripts read (their file names and columns)
+    in  <dataset>/results/_step5_inputs/results/
   * runs original_plots/<dataset>/step5_*.py there
   * moves the PDFs into <dataset>/results/figures/   (engine figures -> figures_engine/)
 
@@ -15,7 +15,6 @@ Composite
     scripts expect, and runs the three ORIG_GFA gene_frequency_analysis scripts there.
 
 Edits made to the copies of the original scripts (the originals are not changed):
-  * step5: the commented-out fig3 heatmap call (GSE161529, GSE180286) is re-enabled
   * GFA: units are labeled samples, not patients, and stage panels say "Per-Stage"
   * GFA: red gene labels mark known ADC targets (KNOWN_ADC_TARGETS below) instead of the
     scripts' hand-picked list of classic fibroblast markers
@@ -59,10 +58,10 @@ def _copy_if(src, dst):
         shutil.copy(src, dst)
 
 
-def build_legacy_inputs(name):
+def build_step5_inputs(name):
     cfg = config.get(name)
     rdir = cfg['results']
-    view = rdir / '_legacy_view' / 'results'
+    view = rdir / '_step5_inputs' / 'results'
     if view.parent.exists():
         shutil.rmtree(view.parent)
     view.mkdir(parents=True)
@@ -103,7 +102,7 @@ def build_legacy_inputs(name):
     stats_pat.to_csv(view / 'patient_statistics.csv', index=False)
 
     if name == 'GSE176078':
-        # old step4 format: ER_/HER2_/TNBC_stromal_targets.csv + subtype_comparison.csv
+        # step 4 files in the layout the GSE176078 script reads: ER_/HER2_/TNBC_stromal_targets.csv + subtype_comparison.csv
         frames = {}
         for st, tag in [('ER+', 'ER'), ('HER2+', 'HER2'), ('TNBC', 'TNBC')]:
             f = rdir / f'{st}_stromal_targets.csv'
@@ -151,14 +150,10 @@ def build_legacy_inputs(name):
 def run_dataset(name):
     cfg = config.get(name)
     rdir = cfg['results']
-    work = build_legacy_inputs(name)
+    work = build_step5_inputs(name)
     src = PLOT_SCRIPTS / name / STEP5[name]
     script = work / STEP5[name]
-    text = src.read_text()
-    # GSE161529 and GSE180286 have the fig3 heatmap call commented out
-    text = text.replace('    # create_patient_heatmap(data, output_dir)', '    create_patient_heatmap(data, output_dir)')
-    text = text.replace('        print(matrix)\n', '')
-    script.write_text(text)
+    script.write_text(src.read_text())
     print(f"\n=== {name}: running original {STEP5[name]}")
     r = subprocess.run([PY, script.name], cwd=work, capture_output=True, text=True)
     tail = '\n'.join(r.stdout.strip().splitlines()[-25:])
@@ -415,8 +410,8 @@ def patch_fig4(text, folder):
 def run_composite():
     base = build_composite_folders()
     jobs = [('all_folder', ROOT / 'ORIG_GFA' / 'all_folder' / 'gene_frequency_analysis.py'),
-            ('all_stage_folder', ROOT / 'ORIG_GFA' / 'all_stage_folder' / 'gene_frequency_analysis_updated.py'),
-            ('all_subtype_folder', ROOT / 'ORIG_GFA' / 'all_subtype_folder' / 'gene_frequency_analysis_updated.py')]
+            ('all_stage_folder', ROOT / 'ORIG_GFA' / 'all_stage_folder' / 'gene_frequency_analysis.py'),
+            ('all_subtype_folder', ROOT / 'ORIG_GFA' / 'all_subtype_folder' / 'gene_frequency_analysis.py')]
     for folder, src in jobs:
         work = base / folder
         script = work / src.name

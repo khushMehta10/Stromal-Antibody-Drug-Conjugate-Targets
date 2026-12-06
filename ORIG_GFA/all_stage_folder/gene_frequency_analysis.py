@@ -793,13 +793,13 @@ def create_venn_style_comparison(all_subtypes_data, output_dir):
 
 
 ################################################################################
-# FIG4/FIG5 VISUALS (INLINED): Subtype Exclusivity Heatmap + Primary vs Met Scatter
+# STROMAL EXCLUSIVITY FIGURES: primary vs metastatic scatter and group heatmap
 ################################################################################
 
 def create_primary_vs_metastatic_plot(data, output_dir, top_n=50,
                                       primary_label='Primary', metastatic_label='Metastatic',
                                       filename='fig4_primary_vs_metastatic.png'):
-    """Figure 4: Primary vs metastatic exclusivity scatter (no category coloring).
+    """Primary vs metastatic exclusivity scatter.
     Labels the top N genes by mean exclusivity across the two groups.
     Expects: data['comparison'] with columns:
         - gene
@@ -1003,8 +1003,6 @@ def build_primary_vs_metastatic_comparison_dataframe(all_subtypes_data,
 # MAIN ANALYSIS
 ################################################################################
 
-################################################################################
-
 def main(base_directory):
     """Main analysis function"""
     
@@ -1110,12 +1108,8 @@ def main(base_directory):
             print(f"  Could not create Venn diagram: {e}")
     
     # ---------------------------------------------------------------------
-    # OPTIONAL: Step5-style stromal exclusivity visuals
-    #   - Subtype exclusivity heatmap (requires stromal exclusivity metric)
-    #   - Primary vs metastatic scatter (ONLY when exactly 2 groups are present)
-    # ---------------------------------------------------------------------
-    # ---------------------------------------------------------------------
-    # Fig5: Stromal exclusivity heatmap across groups/subtypes (PNG)
+    # Stromal exclusivity: heatmap across groups, and the primary vs
+    # metastatic scatter when exactly two groups are present
     # ---------------------------------------------------------------------
     comp_df = build_subtype_comparison_dataframe(
         all_subtypes_data,

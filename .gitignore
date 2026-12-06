@@ -31,6 +31,6 @@
 /common/cache/
 __pycache__/
 
-# Local working copies, not part of the repository
+# Local archive and backup folders
 /ARCHIVE/
-/PRIMARY_OLD_backup/
+/*_backup/

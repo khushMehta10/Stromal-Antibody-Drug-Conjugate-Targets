@@ -124,9 +124,10 @@ DATASETS = {
     'GSE180286': dict(
         h5ad='GSE180286/data/dataset.h5ad',
         results='GSE180286/results',
-        # preprocess.py had no 'Endothelial' category, so the endothelial
-        # cluster (leiden 17: PECAM1/VWF/CLDN5/PLVAP high, COL1A1 low) was
-        # labeled 'Fibroblast'.  Use the leiden clusters directly:
+        # Cell types are taken from the Leiden clusters, because the annotation
+        # from preprocess.py has no endothelial category and would count the
+        # endothelial cluster (leiden 17: PECAM1/VWF/CLDN5/PLVAP high, COL1A1 low)
+        # as fibroblasts:
         #   fibroblast/CAF: 5, 20, 22 ; pericyte-like (ACTA2/RGS5): 21
         #   epithelial    : 4, 9, 10, 13, 15, 18 (== celltype_annotation 'Epithelial')
         celltype_col='leiden',
